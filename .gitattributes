@@ -1,0 +1,8 @@
+# Exclude AI Studio Node/Vite preview wrapper files from GitHub Linguist stats
+# so the repository's primary Python 3 codebase is accurately reflected.
+src/** linguist-vendored
+server/** linguist-vendored
+server.ts linguist-vendored
+vite.config.ts linguist-vendored
+tsconfig.json linguist-vendored
+index.html linguist-vendored
