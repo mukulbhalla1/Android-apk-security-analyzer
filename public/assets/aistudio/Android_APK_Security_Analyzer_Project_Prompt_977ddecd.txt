@@ -1,0 +1,257 @@
+# Project: Android APK Security Analyzer
+
+Build a complete, functional, professional-looking web application named **Android APK Security Analyzer**.
+
+This is a cybersecurity internship project developed by a CSE student. The website must be suitable for a live college classroom presentation and should work smoothly on an Android mobile phone.
+
+## 1. Project Objective
+
+Develop a web-based Android APK security analyzer that allows users to select an APK file from their device, analyze its security-related properties, identify potential risks, and generate a detailed security report.
+
+The website must work through an online URL so that I can open it in Chrome on my phone and demonstrate the project without installing a separate application.
+
+## 2. Technology Stack
+
+Use the following technologies:
+
+- Frontend: HTML, CSS, JavaScript
+- Backend: Python Flask
+- APK analysis: Androguard
+- Data processing: Python
+- Report generation: HTML and downloadable PDF or TXT
+- Deployment: Render, Railway, or another suitable Python hosting platform
+
+Keep the project beginner-friendly and easy to maintain.
+
+## 3. Main Website Features
+
+### A. Professional Dashboard
+
+Create a modern cybersecurity dashboard with:
+
+- Project name: Android APK Security Analyzer
+- Subtitle: Static Android Application Security Testing
+- Total APKs analyzed
+- High-risk APKs detected
+- Medium-risk APKs detected
+- Low-risk APKs detected
+- Recent analysis history
+
+Use a professional dark cybersecurity theme with a clean layout, subtle gradients, green or cyan accent colors, and responsive cards.
+
+Avoid excessive animations or clutter.
+
+### B. APK File Selection
+
+The homepage must have a prominent button:
+
+"Select APK to Analyze"
+
+When clicked, it should open the device's file picker so I can select an APK from my Android phone.
+
+Requirements:
+
+- Accept APK files only.
+- Display the selected APK filename.
+- Display its file size.
+- Show an Analyze button.
+- Show upload and analysis progress.
+- Display an error if the selected file is invalid.
+
+Use a standard HTML file input with `accept=".apk"`.
+
+Do not assume the website can automatically access all installed applications on Android. APK files must be selected manually through the file picker.
+
+### C. APK Static Analysis Engine
+
+When the user selects an APK and clicks Analyze, send the file to the Flask backend and analyze it using Androguard.
+
+Extract the following information:
+
+- Application name
+- Package name
+- Version name
+- Version code
+- Minimum Android SDK
+- Target Android SDK
+- APK file size
+- SHA-256 hash
+- Requested permissions
+
+Analyze and identify potentially risky permissions, including:
+
+- READ_SMS
+- SEND_SMS
+- READ_CONTACTS
+- RECORD_AUDIO
+- CAMERA
+- ACCESS_FINE_LOCATION
+- READ_CALL_LOG
+- REQUEST_INSTALL_PACKAGES
+- SYSTEM_ALERT_WINDOW
+
+Also analyze:
+
+- Exported activities
+- Exported services
+- Exported broadcast receivers
+- Exported content providers
+- Debuggable application flag
+- Allow-backup configuration
+- Cleartext traffic configuration
+- Suspicious or insecure manifest configurations
+
+The analysis must be static. Do not install or execute the APK.
+
+### D. Security Risk Scoring
+
+Create a risk scoring system from 0 to 100.
+
+Classify the results as:
+
+- 0–29: Low Risk
+- 30–59: Medium Risk
+- 60–100: High Risk
+
+The score must be based on actual findings from the APK.
+
+For every finding, display:
+
+- Finding title
+- Severity
+- Explanation
+- Why it matters
+- Recommended security improvement
+
+Do not automatically classify every dangerous permission as a vulnerability. Explain that permissions and security configurations require contextual review.
+
+Do not display fake or randomly generated analysis results.
+
+### E. Analysis Results Page
+
+After analysis, show a detailed report containing:
+
+1. APK information
+2. Overall security risk score
+3. Risk classification
+4. Permission analysis
+5. Exported components
+6. Security configuration findings
+7. SHA-256 hash
+8. Security recommendations
+
+Use clear tables, severity badges, progress indicators, and expandable sections.
+
+Add a button:
+
+"Download Security Report"
+
+Allow the user to download the actual analysis report.
+
+### F. Analysis History
+
+Store recent analysis records in SQLite.
+
+Display:
+
+- APK filename
+- Package name
+- Analysis date
+- Risk score
+- Risk classification
+
+Allow the user to open previous reports and delete individual history entries.
+
+Do not store uploaded APK files permanently. Delete temporary APK files after analysis.
+
+## 4. Mobile Responsive Design
+
+The website must be optimized for Android phones.
+
+Requirements:
+
+- Responsive layout
+- Large touch-friendly buttons
+- Mobile-friendly tables
+- Proper spacing
+- No horizontal overflow
+- Readable text
+- Fast loading
+- Compatible with Chrome on Android
+
+The website should also look professional when displayed on a classroom projector or laptop.
+
+## 5. Security Requirements
+
+This is a cybersecurity application, so implement secure file handling.
+
+- Validate file extensions and file content.
+- Set a maximum upload size.
+- Generate safe temporary filenames.
+- Prevent path traversal.
+- Do not execute uploaded APK files.
+- Do not expose server filesystem paths.
+- Delete temporary uploaded files after analysis.
+- Handle malformed or corrupted APKs safely.
+- Avoid storing sensitive APK contents.
+- Clearly inform users that APK files are uploaded to the server for analysis.
+
+## 6. Project Structure
+
+Organize the project into clean files and folders, such as:
+
+- app.py
+- analyzer.py
+- requirements.txt
+- templates/
+- static/css/
+- static/js/
+- reports/
+- README.md
+
+Keep the APK analysis logic separate from the Flask routes.
+
+## 7. Deployment
+
+Make the project deployable online.
+
+Provide:
+
+- Complete requirements.txt
+- Deployment configuration
+- Instructions for deploying to Render or another suitable platform
+- Environment variable configuration
+- A working production startup command
+- Instructions for testing the deployed website
+
+The deployed website must allow me to select an APK from my phone and analyze it online.
+
+## 8. GitHub README
+
+Create a professional README.md containing:
+
+- Project introduction
+- Features
+- Technologies used
+- Screenshots section
+- Installation instructions
+- Usage instructions
+- Deployment instructions
+- Security limitations
+- Future improvements
+
+Include a clear statement that the project performs static analysis and does not guarantee complete malware detection.
+
+## 9. Important Instructions
+
+Generate the complete working project, not just a frontend design or demonstration.
+
+Do not use fake analysis results, placeholder buttons, or simulated security scores.
+
+Every button must perform its intended function.
+
+Make the application easy for a beginner to understand and modify.
+
+If the complete project is too large to generate at once, build it in stages, starting with the working APK upload and analysis engine, then the dashboard, reports, and deployment.
+
+The final result should be a professional cybersecurity internship project that I can demonstrate live in my college class using only my Android phone.
