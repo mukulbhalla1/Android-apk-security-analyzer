@@ -1,10 +1,10 @@
 services:
   - type: web
     name: android-apk-security-analyzer
-    runtime: node
+    runtime: python
     plan: free
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --timeout 120
     envVars:
-      - key: NODE_ENV
-        value: production
+      - key: PYTHON_VERSION
+        value: 3.11.9

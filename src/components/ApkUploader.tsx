@@ -1,4 +1,4 @@
-import { AlertCircle, Download, FileArchive, Play, ShieldCheck, Upload, X } from 'lucide-react';
+import { AlertCircle, FileArchive, Play, ShieldCheck, Upload, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ApkAnalysisReport } from '../types/analysis.ts';
 import { formatBytes } from '../utils/format.ts';
@@ -14,7 +14,6 @@ export function ApkUploader({ fileInputRef, onAnalysisComplete }: ApkUploaderPro
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [isLoadingSample, setIsLoadingSample] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [stageLabel, setStageLabel] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -92,7 +91,6 @@ export function ApkUploader({ fileInputRef, onAnalysisComplete }: ApkUploaderPro
     xhr.addEventListener('load', () => {
       activeXhrRef.current = null;
       setIsAnalyzing(false);
-      setIsLoadingSample(false);
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           const report = JSON.parse(xhr.responseText) as ApkAnalysisReport;
@@ -116,33 +114,11 @@ export function ApkUploader({ fileInputRef, onAnalysisComplete }: ApkUploaderPro
     xhr.addEventListener('error', () => {
       activeXhrRef.current = null;
       setIsAnalyzing(false);
-      setIsLoadingSample(false);
       setErrorMessage('Network error while uploading APK. Please check your connection and retry.');
     });
 
     xhr.open('POST', '/api/analyze');
     xhr.send(formData);
-  };
-
-  const handleAnalyzeSample = async () => {
-    if (isAnalyzing || isLoadingSample) return;
-    setErrorMessage(null);
-    setIsLoadingSample(true);
-    try {
-      const res = await fetch('/api/sample-apk');
-      if (!res.ok) {
-        throw new Error('Could not retrieve sample APK.');
-      }
-      const blob = await res.blob();
-      const sampleFile = new File([blob], 'campus-notes-demo.apk', {
-        type: 'application/vnd.android.package-archive',
-      });
-      setSelectedFile(sampleFile);
-      uploadAndAnalyze(sampleFile);
-    } catch {
-      setIsLoadingSample(false);
-      setErrorMessage('Unable to load the sample APK fixture.');
-    }
   };
 
   return (
@@ -257,28 +233,6 @@ export function ApkUploader({ fileInputRef, onAnalysisComplete }: ApkUploaderPro
           </div>
         )}
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-slate-400">
-          <button
-            type="button"
-            disabled={isAnalyzing || isLoadingSample}
-            onClick={handleAnalyzeSample}
-            className="inline-flex min-h-[40px] items-center gap-1.5 font-medium text-cyan-400 underline-offset-4 hover:text-cyan-300 hover:underline disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isLoadingSample ? 'Loading sample APK...' : 'Analyze Sample Demo APK'}</span>
-          </button>
-          <span aria-hidden="true" className="text-slate-600">
-            ·
-          </span>
-          <a
-            href="/api/sample-apk"
-            download="campus-notes-demo.apk"
-            className="inline-flex min-h-[40px] items-center gap-1.5 font-medium text-slate-300 underline-offset-4 hover:text-white hover:underline"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Download sample .apk</span>
-          </a>
-        </div>
       </div>
 
       <div className="mt-4 flex items-start gap-2.5 text-xs leading-relaxed text-slate-400">

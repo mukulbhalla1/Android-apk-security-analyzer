@@ -5,8 +5,8 @@ A web-based **Static Android Application Security Testing (SAST)** platform desi
 ## Features
 
 - **Mobile-First APK & XAPK Upload**: Standard HTML file picker (`accept=".apk,.xapk"`) compatible with Chrome on Android, featuring upload progress tracking, file-size display, and client/server validation.
-- **Pure Binary Static Analysis Engine**:
-  - Parses compiled **Android Binary XML (AXML)** `AndroidManifest.xml` and `resources.arsc` string tables directly from `.apk` packages and `.xapk` split-APK bundles without executing code or extracting files permanently onto disk.
+- **Pure-Python Binary Static Analysis Engine**:
+  - Parses compiled **Android Binary XML (AXML)** `AndroidManifest.xml` and `resources.arsc` string tables directly from `.apk` packages and `.xapk` split-APK bundles without requiring native C/Rust build tools or executing application code.
   - Extracts application name, package name, version name/code, minimum & target SDK versions, DEX count, native ABIs, and **SHA-256** cryptographic hash.
   - Detects APK v1 JAR signatures and APK Signature Scheme v2/v3 blocks.
   - Audits manifest flags (`android:debuggable`, `android:allowBackup`, `android:usesCleartextTraffic`, and `network_security_config.xml`).
@@ -17,58 +17,55 @@ A web-based **Static Android Application Security Testing (SAST)** platform desi
   - **30–59**: Medium Risk
   - **60–100**: High Risk
 - **Downloadable Security Reports**: Export findings as self-contained **HTML**, plain **TXT**, or **Print / Save as PDF**.
-- **SQLite Analysis History**: Stores scan summaries and reports in SQLite (`data/analyzer.db`) with live search, risk filtering, and single-entry deletion. Temporary uploaded `.apk` files are deleted immediately after analysis.
+- **SQLite Analysis History**: Stores scan summaries and reports in SQLite (`data/analyzer.db`) with live search, risk filtering, and single-entry deletion. Temporary uploaded files are deleted immediately after analysis.
 
-## Technology Stack
+## Project Structure (Python 3 / Flask)
 
-- **Frontend**: React 19, TypeScript, Tailwind CSS v4, Lucide Icons
-- **Backend**: Node.js, Express, Multer, Yauzl (streaming ZIP reader)
-- **APK Binary Parsing**: Custom TypeScript AXML & `resources.arsc` binary parsers
-- **Database**: SQLite via `better-sqlite3`
+- `app.py` — Flask routes, secure file upload handling, and report endpoints
+- `analyzer.py` — Static `.apk` and `.xapk` inspection & risk scoring engine
+- `axml_parser.py` — Pure-Python Android Binary XML (AXML) and `resources.arsc` parser
+- `database.py` — Parameterized SQLite persistence layer
+- `report_generator.py` — Escaped HTML and TXT security report generator
+- `sample_apk.py` — Real binary `.apk` fixture builder for classroom testing
+- `requirements.txt` — Pure-Python dependencies (`Flask`, `Werkzeug`, `gunicorn`)
+- `templates/` & `static/` — Responsive dark cybersecurity frontend
+- `render.yaml` & `Procfile` — Production deployment configuration
 
-## Local Installation & Running
+## Local Installation & Running (Python 3)
 
-1. Install dependencies:
+1. Create and activate a virtual environment (recommended):
    ```bash
-   npm install
+   python3 -m venv venv
+   source venv/bin/activate
    ```
-2. Start the development server (port `3000`):
+2. Install Python dependencies:
    ```bash
-   npm run dev
+   pip install -r requirements.txt
    ```
-3. Build and run in production mode:
+3. Run the Flask server:
    ```bash
-   npm run build
-   npm start
+   python3 app.py
    ```
+   Open `http://127.0.0.1:5000` in your browser.
 
-## Permanent Deployment (Project-Named URL)
+## Permanent Deployment on Render (Python 3)
 
-To host the app at a permanent URL with your project name (such as `https://android-apk-security-analyzer.onrender.com`):
-
-1. Push this project to a GitHub repository.
-2. **Option A — Render (uses included `render.yaml`)**:
-   - Create a **New Web Service** (or **New Blueprint**) on [Render](https://render.com) connected to your GitHub repo.
-   - Set the service name to `android-apk-security-analyzer`.
-   - Build Command: `npm install && npm run build`
-   - Start Command: `npm start`
-   - Environment Variable: `NODE_ENV=production`
-3. **Option B — Google Cloud Run / AI Studio Deploy**:
-   - Click **Deploy** in the AI Studio toolbar to deploy directly to Cloud Run, where you can map a custom domain.
+1. Push this project to GitHub.
+2. On [Render](https://render.com), click **New + → Web Service** (or **New + → Blueprint** to auto-import `render.yaml`).
+3. Fill in:
+   - **Name:** `android-apk-security-analyzer`
+   - **Language / Runtime:** `Python 3`
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `gunicorn app:app --bind 0.0.0.0:$PORT --timeout 120`
+   - **Environment Variable:** `PYTHON_VERSION` = `3.11.9`
 
 ## Security Safeguards
 
 - Strict `.apk` / `.xapk` extension and ZIP magic-byte (`PK\x03\x04`) validation.
 - 150 MB maximum upload limit with randomized temporary filenames in the OS temp directory.
 - Zero permanent disk extraction of APK entries (prevents Zip Slip / path traversal); metadata is read into size-bounded buffers and temporary uploads are deleted immediately in a `finally` block.
-- Parameterized SQLite queries and escaped HTML report output.
+- Parameterized SQLite queries (`?` placeholders) and escaped HTML report output.
 
 ## Security Limitations
 
 This tool performs **static manifest, archive, and configuration analysis** only. It does **not** decompile or execute Dalvik bytecode (`classes.dex`), run dynamic behavioral instrumentation, or guarantee complete malware detection. Always pair static manifest checks with source/bytecode review and dynamic testing in an isolated environment.
-
-## Future Improvements
-
-- Dalvik bytecode (`classes.dex`) string and API-call inspection (e.g., hardcoded endpoints, weak crypto primitives, WebView `setJavaScriptEnabled` / `addJavascriptInterface` checks).
-- X.509 signing certificate fingerprint and issuer extraction from `META-INF/*.RSA`.
-- Side-by-side version comparison across two releases of the same package.

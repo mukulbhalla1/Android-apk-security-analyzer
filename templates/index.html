@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Android APK Security Analyzer — Static SAST</title>
+    <meta
+      name="description"
+      content="Static Android Application Security Testing (SAST) web workbench for analyzing APK and XAPK manifests, permissions, exported components, and security configurations."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/style.css" />
+  </head>
+  <body>
+    <header class="topbar no-print">
+      <div class="container topbar-inner">
+        <button type="button" id="brandHomeBtn" class="brand-btn">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          <span>APK Security Analyzer</span>
+        </button>
+
+        <nav class="nav-links" aria-label="Primary navigation">
+          <button type="button" id="navDashboardBtn" class="nav-link active">Dashboard</button>
+          <button type="button" id="navHistoryBtn" class="nav-link">History</button>
+        </nav>
+
+        <button type="button" id="topSelectApkBtn" class="btn btn-primary btn-sm">Select APK</button>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <div id="globalAlert" class="alert alert-error hidden" role="alert"></div>
+
+      <!-- Dashboard View -->
+      <div id="dashboardView">
+        <section class="hero">
+          <h1>Android APK Security Analyzer</h1>
+          <p class="subtitle">Static Android Application Security Testing</p>
+        </section>
+
+        <section class="panel uploader-panel">
+          <div id="dropzone" class="dropzone">
+            <input
+              id="apkFileInput"
+              type="file"
+              accept=".apk,.xapk"
+              class="sr-only"
+              aria-label="Select APK or XAPK file"
+            />
+
+            <div class="upload-icon-wrap" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+
+            <h2>Static APK &amp; XAPK Security Inspection</h2>
+            <p class="dropzone-desc">
+              Choose an Android <code>.apk</code> or split-bundle <code>.xapk</code> package from your phone or computer to inspect its manifest flags, requested permissions, exported components, and signing integrity.
+            </p>
+
+            <div class="upload-actions">
+              <button type="button" id="selectApkBtn" class="btn btn-primary">
+                Select APK to Analyze
+              </button>
+              <button type="button" id="analyzeBtn" class="btn btn-cyan hidden">
+                Analyze APK
+              </button>
+            </div>
+
+            <div id="selectedFileCard" class="selected-file hidden">
+              <div class="selected-file-meta">
+                <div id="selectedFileName" class="mono file-name"></div>
+                <div id="selectedFileSize" class="file-sub"></div>
+              </div>
+              <button type="button" id="clearFileBtn" class="icon-btn" aria-label="Clear selected file">
+                &times;
+              </button>
+            </div>
+
+            <div id="progressWrap" class="progress-wrap hidden">
+              <div class="progress-head">
+                <span id="stageLabel">Uploading package...</span>
+                <span id="progressPct" class="mono tabular">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progressFill" class="progress-fill"></div>
+              </div>
+            </div>
+
+            <div id="uploadError" class="alert alert-error hidden" role="alert"></div>
+          </div>
+
+          <p class="privacy-note">
+            Selected APK and XAPK files are uploaded to the analysis server (max 150 MB) strictly for static binary manifest and archive inspection. Files are never installed or executed, and temporary uploads are deleted immediately after analysis completes.
+          </p>
+        </section>
+
+        <section class="kpi-grid" aria-label="Analysis Summary Statistics">
+          <div class="panel kpi-card">
+            <div class="kpi-label">Total APKs Analyzed</div>
+            <div id="statTotal" class="kpi-value mono tabular">0</div>
+          </div>
+          <div class="panel kpi-card">
+            <div class="kpi-label text-high">High-Risk APKs</div>
+            <div id="statHigh" class="kpi-value mono tabular">0</div>
+          </div>
+          <div class="panel kpi-card">
+            <div class="kpi-label text-med">Medium-Risk APKs</div>
+            <div id="statMed" class="kpi-value mono tabular">0</div>
+          </div>
+          <div class="panel kpi-card">
+            <div class="kpi-label text-low">Low-Risk APKs</div>
+            <div id="statLow" class="kpi-value mono tabular">0</div>
+          </div>
+        </section>
+
+        <section id="historySection" class="panel history-panel">
+          <div class="history-header">
+            <div>
+              <h2>Recent Analysis History</h2>
+              <p class="muted-sub">Metadata and static findings stored in SQLite · Uploaded binaries are never retained</p>
+            </div>
+            <div class="history-controls">
+              <input
+                id="searchInput"
+                type="search"
+                class="search-input"
+                placeholder="Search filename or package..."
+                aria-label="Search analysis history"
+              />
+              <div class="filter-tabs" role="tablist" aria-label="Filter by risk classification">
+                <button type="button" class="filter-tab active" data-risk="All">All</button>
+                <button type="button" class="filter-tab" data-risk="High Risk">High Risk</button>
+                <button type="button" class="filter-tab" data-risk="Medium Risk">Medium Risk</button>
+                <button type="button" class="filter-tab" data-risk="Low Risk">Low Risk</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="historyBody" class="history-body"></div>
+        </section>
+      </div>
+
+      <!-- Report View -->
+      <div id="reportView" class="hidden"></div>
+    </main>
+
+    <footer class="footer no-print">
+      <div class="container footer-inner">
+        <span>Android APK Security Analyzer · Static Manifest &amp; Package Inspection</span>
+        <span>Static analysis only; does not execute APKs or guarantee malware detection.</span>
+      </div>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+  </body>
+</html>
