@@ -1,6 +1,0 @@
-{
-  "name": "Android APK Security Analyzer",
-  "description": "Static Android Application Security Testing (SAST) web workbench for analyzing APK manifests, permissions, exported components, and security configurations.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
