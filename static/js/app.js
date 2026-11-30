@@ -1,9 +1,75 @@
 (function () {
   const MAX_BYTES = 150 * 1024 * 1024;
+  const LOCAL_CACHE_KEY = "apk_analyzer_reports_v1";
+  const MAX_CACHED_REPORTS = 20;
   let selectedFile = null;
   let activeRiskFilter = "All";
   let currentReport = null;
   let confirmDeleteId = null;
+  let confirmResetTimer = null;
+
+  function loadCachedReports() {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_CACHE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  function saveCachedReport(report) {
+    if (!report || !report.id) return;
+    try {
+      const cache = loadCachedReports();
+      cache[report.id] = report;
+      const ordered = Object.values(cache)
+        .filter(function (item) { return item && item.id && item.metadata; })
+        .sort(function (a, b) {
+          return String(b.analyzedAt || "").localeCompare(String(a.analyzedAt || ""));
+        })
+        .slice(0, MAX_CACHED_REPORTS);
+      const next = {};
+      ordered.forEach(function (item) { next[item.id] = item; });
+      window.localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(next));
+    } catch (_e) {
+      // Ignore storage quota or private-mode errors
+    }
+  }
+
+  function getCachedReport(id) {
+    const cache = loadCachedReports();
+    return cache[id] || null;
+  }
+
+  function deleteCachedReport(id) {
+    try {
+      const cache = loadCachedReports();
+      if (cache[id]) {
+        delete cache[id];
+        window.localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(cache));
+      }
+    } catch (_e) {
+      // Ignore storage errors
+    }
+  }
+
+  function cachedReportToSummary(report) {
+    const m = report.metadata || {};
+    return {
+      id: report.id,
+      filename: m.filename || "package.apk",
+      fileSize: m.fileSize || 0,
+      sha256: m.sha256 || "",
+      appName: m.appName || "Unknown App",
+      packageName: m.packageName || "unknown.package",
+      versionName: m.versionName || "",
+      riskScore: report.riskScore || 0,
+      riskLevel: report.riskLevel || "Low Risk",
+      analyzedAt: report.analyzedAt || "",
+    };
+  }
 
   const fileInput = document.getElementById("apkFileInput");
   const dropzone = document.getElementById("dropzone");
@@ -137,6 +203,7 @@
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           const report = JSON.parse(xhr.responseText);
+          saveCachedReport(report);
           validateFile(null);
           renderReport(report);
           refreshDashboard();
@@ -331,16 +398,31 @@
     historyBody.querySelectorAll("[data-open]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const id = btn.getAttribute("data-open");
+        confirmDeleteId = null;
         fetch("/api/analyses/" + encodeURIComponent(id))
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            if (data.error) throw new Error(data.error);
+          .then(function (r) {
+            return r.json().then(function (data) {
+              return { ok: r.ok, data: data };
+            });
+          })
+          .then(function (res) {
+            if (!res.ok || !res.data || res.data.error) {
+              throw new Error((res.data && res.data.error) || "Report not found on server.");
+            }
+            saveCachedReport(res.data);
             globalAlert.classList.add("hidden");
-            renderReport(data);
+            renderReport(res.data);
           })
           .catch(function () {
-            globalAlert.textContent = "Failed to load the selected security report.";
+            const cached = getCachedReport(id);
+            if (cached) {
+              globalAlert.classList.add("hidden");
+              renderReport(cached);
+              return;
+            }
+            globalAlert.textContent = "This report is no longer on the server (Render free-tier containers reset local SQLite storage after inactivity). Please re-upload the APK to generate a fresh report.";
             globalAlert.classList.remove("hidden");
+            globalAlert.scrollIntoView({ behavior: "smooth", block: "center" });
           });
       });
     });
@@ -352,32 +434,90 @@
           confirmDeleteId = id;
           btn.textContent = "Confirm";
           btn.classList.add("confirming");
+          clearTimeout(confirmResetTimer);
+          confirmResetTimer = setTimeout(function () {
+            if (confirmDeleteId === id) {
+              confirmDeleteId = null;
+              btn.textContent = "Delete";
+              btn.classList.remove("confirming");
+            }
+          }, 5000);
           return;
         }
+        clearTimeout(confirmResetTimer);
         confirmDeleteId = null;
+        deleteCachedReport(id);
         fetch("/api/analyses/" + encodeURIComponent(id), { method: "DELETE" })
+          .catch(function () { return null; })
           .then(function () { refreshDashboard(); });
       });
     });
   }
 
   function refreshDashboard() {
-    fetch("/api/stats")
-      .then(function (r) { return r.json(); })
-      .then(function (s) {
-        document.getElementById("statTotal").textContent = s.total ?? 0;
-        document.getElementById("statHigh").textContent = s.highRisk ?? 0;
-        document.getElementById("statMed").textContent = s.mediumRisk ?? 0;
-        document.getElementById("statLow").textContent = s.lowRisk ?? 0;
-      });
-
+    const searchVal = searchInput.value.trim();
     const params = new URLSearchParams();
-    if (searchInput.value.trim()) params.set("search", searchInput.value.trim());
+    if (searchVal) params.set("search", searchVal);
     if (activeRiskFilter !== "All") params.set("risk", activeRiskFilter);
 
-    fetch("/api/analyses?" + params.toString())
-      .then(function (r) { return r.json(); })
-      .then(function (items) { renderHistory(items); });
+    Promise.all([
+      fetch("/api/stats").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch("/api/analyses?" + params.toString()).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+    ]).then(function (results) {
+      const serverStats = results[0];
+      const serverItems = Array.isArray(results[1]) ? results[1] : [];
+
+      const byId = new Map();
+      serverItems.forEach(function (item) {
+        if (item && item.id) byId.set(item.id, item);
+      });
+
+      const cache = loadCachedReports();
+      const allCachedSummaries = Object.values(cache)
+        .filter(function (rep) { return rep && rep.id && rep.metadata; })
+        .map(cachedReportToSummary);
+
+      allCachedSummaries.forEach(function (item) {
+        if (!byId.has(item.id)) {
+          const matchesRisk = activeRiskFilter === "All" || item.riskLevel === activeRiskFilter;
+          const q = searchVal.toLowerCase();
+          const matchesQuery =
+            !q ||
+            item.filename.toLowerCase().includes(q) ||
+            item.packageName.toLowerCase().includes(q) ||
+            item.appName.toLowerCase().includes(q);
+          if (matchesRisk && matchesQuery) {
+            byId.set(item.id, item);
+          }
+        }
+      });
+
+      const merged = Array.from(byId.values()).sort(function (a, b) {
+        return String(b.analyzedAt || "").localeCompare(String(a.analyzedAt || ""));
+      });
+
+      if (serverStats && (serverStats.total || 0) >= allCachedSummaries.length) {
+        document.getElementById("statTotal").textContent = serverStats.total ?? 0;
+        document.getElementById("statHigh").textContent = serverStats.highRisk ?? 0;
+        document.getElementById("statMed").textContent = serverStats.mediumRisk ?? 0;
+        document.getElementById("statLow").textContent = serverStats.lowRisk ?? 0;
+      } else {
+        const allForStats = new Map();
+        if (serverItems.length && activeRiskFilter === "All" && !searchVal) {
+          serverItems.forEach(function (i) { allForStats.set(i.id, i); });
+        }
+        allCachedSummaries.forEach(function (i) {
+          if (!allForStats.has(i.id)) allForStats.set(i.id, i);
+        });
+        const list = Array.from(allForStats.values());
+        document.getElementById("statTotal").textContent = Math.max(serverStats ? (serverStats.total || 0) : 0, list.length);
+        document.getElementById("statHigh").textContent = list.filter(function (i) { return i.riskLevel === "High Risk"; }).length;
+        document.getElementById("statMed").textContent = list.filter(function (i) { return i.riskLevel === "Medium Risk"; }).length;
+        document.getElementById("statLow").textContent = list.filter(function (i) { return i.riskLevel === "Low Risk"; }).length;
+      }
+
+      renderHistory(merged);
+    });
   }
 
   selectApkBtn.addEventListener("click", function () { fileInput.click(); });
